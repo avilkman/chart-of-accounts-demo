@@ -1,77 +1,181 @@
-import { useState, useMemo, useCallback } from 'react';
-import { ChevronDown, Search, Check, CheckSquare, Filter, LayoutGrid, List, X } from 'lucide-react';
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { ChevronDown, ChevronRight, Search, Check, X, Minus } from 'lucide-react';
 
-// Types
+// =============================================================================
+// TYPES - 4 Level Hierarchy
+// =============================================================================
+
 interface Account {
   id: string;
   number: string;
   name: string;
-  description?: string;
+  nameEn?: string;
 }
 
-interface AccountGroup {
+interface AccountSubgroup {
   id: string;
   range: string;
   name: string;
   accounts: Account[];
 }
 
+interface AccountGroup {
+  id: string;
+  range: string;
+  name: string;
+  subgroups: AccountSubgroup[];
+}
+
 interface AccountClass {
   id: string;
   number: string;
   name: string;
-  color: string;
+  nameEn: string;
   groups: AccountGroup[];
 }
 
-// Sample data based on DATEV SKR 04
+// =============================================================================
+// M3 DESIGN TOKENS (from Holvi M3-DS Figma)
+// Primary: #006a67, #cce8e6 (container)
+// Surface: #fafbfd (base), #f2f4f8 (dim), #ebeef3 (high)
+// Text: #1f2530 (primary), #425164 (secondary)
+// Outline: #d3e4ea, #e5e8ed
+// =============================================================================
+
+// =============================================================================
+// SAMPLE DATA - DATEV SKR 04 with 4 Levels
+// =============================================================================
+
 const chartOfAccounts: AccountClass[] = [
   {
     id: '0',
     number: '0',
     name: 'Anlagevermögen',
-    color: 'bg-blue-500',
+    nameEn: 'Fixed Assets',
     groups: [
       {
-        id: '0-immat',
-        range: '0100-0199',
+        id: '0-01',
+        range: '01-09',
         name: 'Immaterielle Vermögensgegenstände',
-        accounts: [
-          { id: '0100', number: '0100', name: 'Entgeltlich erworbene Konzessionen, gewerbliche Schutzrechte', description: 'Intangible assets acquired for consideration' },
-          { id: '0110', number: '0110', name: 'Konzessionen', description: 'Concessions' },
-          { id: '0120', number: '0120', name: 'Gewerbliche Schutzrechte', description: 'Industrial property rights' },
-          { id: '0130', number: '0130', name: 'Ähnliche Rechte und Werte', description: 'Similar rights and values' },
-          { id: '0135', number: '0135', name: 'EDV-Software', description: 'Computer software' },
-          { id: '0140', number: '0140', name: 'Lizenzen an gewerblichen Schutzrechten', description: 'Licenses for industrial property rights' },
-          { id: '0150', number: '0150', name: 'Geschäfts- oder Firmenwert', description: 'Goodwill' },
+        subgroups: [
+          {
+            id: '0-0100',
+            range: '0100-0109',
+            name: 'Konzessionen, Schutzrechte',
+            accounts: [
+              { id: '0100', number: '0100', name: 'Konzessionen', nameEn: 'Concessions' },
+              { id: '0101', number: '0101', name: 'Gewerbliche Schutzrechte', nameEn: 'Industrial property rights' },
+              { id: '0102', number: '0102', name: 'Ähnliche Rechte', nameEn: 'Similar rights' },
+            ]
+          },
+          {
+            id: '0-0110',
+            range: '0110-0119',
+            name: 'EDV-Software',
+            accounts: [
+              { id: '0110', number: '0110', name: 'EDV-Software', nameEn: 'Computer software' },
+              { id: '0111', number: '0111', name: 'Software-Lizenzen', nameEn: 'Software licenses' },
+            ]
+          },
+          {
+            id: '0-0120',
+            range: '0120-0149',
+            name: 'Lizenzen',
+            accounts: [
+              { id: '0120', number: '0120', name: 'Lizenzen an Schutzrechten', nameEn: 'Licenses' },
+              { id: '0130', number: '0130', name: 'Nutzungsrechte', nameEn: 'Usage rights' },
+            ]
+          },
+          {
+            id: '0-0150',
+            range: '0150-0199',
+            name: 'Geschäftswert',
+            accounts: [
+              { id: '0150', number: '0150', name: 'Geschäfts- oder Firmenwert', nameEn: 'Goodwill' },
+              { id: '0155', number: '0155', name: 'Derivativer Firmenwert', nameEn: 'Derivative goodwill' },
+            ]
+          }
         ]
       },
       {
-        id: '0-sach',
-        range: '0200-0499',
-        name: 'Sachanlagen',
-        accounts: [
-          { id: '0200', number: '0200', name: 'Grundstücke, grundstücksgleiche Rechte und Bauten', description: 'Land, equivalent rights and buildings' },
-          { id: '0210', number: '0210', name: 'Grundstücksgleiche Rechte ohne Bauten', description: 'Land rights without buildings' },
-          { id: '0215', number: '0215', name: 'Unbebaute Grundstücke', description: 'Undeveloped land' },
-          { id: '0230', number: '0230', name: 'Bauten auf eigenen Grundstücken', description: 'Buildings on own land' },
-          { id: '0400', number: '0400', name: 'Technische Anlagen und Maschinen', description: 'Technical equipment and machinery' },
-          { id: '0420', number: '0420', name: 'Technische Anlagen', description: 'Technical equipment' },
-          { id: '0440', number: '0440', name: 'Maschinen', description: 'Machinery' },
-          { id: '0500', number: '0500', name: 'Andere Anlagen, Betriebs- und Geschäftsausstattung', description: 'Other equipment, operating and office equipment' },
-          { id: '0520', number: '0520', name: 'Pkw', description: 'Passenger vehicles' },
-          { id: '0540', number: '0540', name: 'Lkw', description: 'Trucks' },
+        id: '0-02',
+        range: '02-04',
+        name: 'Sachanlagen - Grundstücke',
+        subgroups: [
+          {
+            id: '0-0200',
+            range: '0200-0219',
+            name: 'Grundstücke',
+            accounts: [
+              { id: '0200', number: '0200', name: 'Grundstücke, grundstücksgleiche Rechte', nameEn: 'Land and land rights' },
+              { id: '0205', number: '0205', name: 'Unbebaute Grundstücke', nameEn: 'Undeveloped land' },
+              { id: '0210', number: '0210', name: 'Grundstücksgleiche Rechte ohne Bauten', nameEn: 'Land rights without buildings' },
+            ]
+          },
+          {
+            id: '0-0220',
+            range: '0220-0299',
+            name: 'Bauten',
+            accounts: [
+              { id: '0220', number: '0220', name: 'Geschäftsbauten', nameEn: 'Commercial buildings' },
+              { id: '0230', number: '0230', name: 'Bauten auf eigenen Grundstücken', nameEn: 'Buildings on own land' },
+              { id: '0240', number: '0240', name: 'Bauten auf fremden Grundstücken', nameEn: 'Buildings on third-party land' },
+            ]
+          }
         ]
       },
       {
-        id: '0-finanz',
-        range: '0800-0999',
+        id: '0-04',
+        range: '04-05',
+        name: 'Sachanlagen - Technische Anlagen',
+        subgroups: [
+          {
+            id: '0-0400',
+            range: '0400-0449',
+            name: 'Technische Anlagen',
+            accounts: [
+              { id: '0400', number: '0400', name: 'Technische Anlagen und Maschinen', nameEn: 'Technical equipment and machinery' },
+              { id: '0410', number: '0410', name: 'Maschinen', nameEn: 'Machines' },
+              { id: '0420', number: '0420', name: 'Maschinengebundene Werkzeuge', nameEn: 'Machine-bound tools' },
+            ]
+          },
+          {
+            id: '0-0500',
+            range: '0500-0599',
+            name: 'Betriebs- und Geschäftsausstattung',
+            accounts: [
+              { id: '0500', number: '0500', name: 'Andere Anlagen, BGA', nameEn: 'Other equipment' },
+              { id: '0510', number: '0510', name: 'Betriebsausstattung', nameEn: 'Operating equipment' },
+              { id: '0520', number: '0520', name: 'Pkw', nameEn: 'Passenger vehicles' },
+              { id: '0540', number: '0540', name: 'Lkw', nameEn: 'Trucks' },
+              { id: '0550', number: '0550', name: 'Büroeinrichtung', nameEn: 'Office equipment' },
+            ]
+          }
+        ]
+      },
+      {
+        id: '0-08',
+        range: '08-09',
         name: 'Finanzanlagen',
-        accounts: [
-          { id: '0800', number: '0800', name: 'Anteile an verbundenen Unternehmen', description: 'Shares in affiliated companies' },
-          { id: '0820', number: '0820', name: 'Beteiligungen', description: 'Participations' },
-          { id: '0900', number: '0900', name: 'Wertpapiere des Anlagevermögens', description: 'Securities held as fixed assets' },
-          { id: '0930', number: '0930', name: 'Übrige sonstige Ausleihungen', description: 'Other loans' },
+        subgroups: [
+          {
+            id: '0-0800',
+            range: '0800-0849',
+            name: 'Beteiligungen',
+            accounts: [
+              { id: '0800', number: '0800', name: 'Anteile an verbundenen Unternehmen', nameEn: 'Shares in affiliated companies' },
+              { id: '0803', number: '0803', name: 'Beteiligungen', nameEn: 'Participations' },
+            ]
+          },
+          {
+            id: '0-0900',
+            range: '0900-0999',
+            name: 'Wertpapiere',
+            accounts: [
+              { id: '0900', number: '0900', name: 'Wertpapiere des Anlagevermögens', nameEn: 'Fixed asset securities' },
+              { id: '0930', number: '0930', name: 'Sonstige Ausleihungen', nameEn: 'Other loans' },
+            ]
+          }
         ]
       }
     ]
@@ -80,36 +184,104 @@ const chartOfAccounts: AccountClass[] = [
     id: '1',
     number: '1',
     name: 'Umlaufvermögen',
-    color: 'bg-emerald-500',
+    nameEn: 'Current Assets',
     groups: [
       {
-        id: '1-vorrat',
-        range: '1000-1199',
+        id: '1-10',
+        range: '10-11',
         name: 'Vorräte',
-        accounts: [
-          { id: '1000', number: '1000', name: 'Roh-, Hilfs- und Betriebsstoffe', description: 'Raw materials, supplies' },
-          { id: '1040', number: '1040', name: 'Unfertige Erzeugnisse', description: 'Work in progress' },
-          { id: '1100', number: '1100', name: 'Fertige Erzeugnisse und Waren', description: 'Finished goods and merchandise' },
+        subgroups: [
+          {
+            id: '1-1000',
+            range: '1000-1049',
+            name: 'Roh-, Hilfs- und Betriebsstoffe',
+            accounts: [
+              { id: '1000', number: '1000', name: 'Roh-, Hilfs- und Betriebsstoffe', nameEn: 'Raw materials and supplies' },
+              { id: '1010', number: '1010', name: 'Rohstoffe', nameEn: 'Raw materials' },
+              { id: '1020', number: '1020', name: 'Fremdbauteile', nameEn: 'Purchased parts' },
+            ]
+          },
+          {
+            id: '1-1050',
+            range: '1050-1099',
+            name: 'Unfertige Erzeugnisse',
+            accounts: [
+              { id: '1050', number: '1050', name: 'Unfertige Erzeugnisse', nameEn: 'Work in progress' },
+              { id: '1055', number: '1055', name: 'Unfertige Leistungen', nameEn: 'Services in progress' },
+            ]
+          },
+          {
+            id: '1-1100',
+            range: '1100-1199',
+            name: 'Fertige Erzeugnisse',
+            accounts: [
+              { id: '1100', number: '1100', name: 'Fertige Erzeugnisse', nameEn: 'Finished goods' },
+              { id: '1140', number: '1140', name: 'Waren', nameEn: 'Merchandise' },
+            ]
+          }
         ]
       },
       {
-        id: '1-ford',
-        range: '1200-1499',
-        name: 'Forderungen und sonstige Vermögensgegenstände',
-        accounts: [
-          { id: '1200', number: '1200', name: 'Forderungen aus Lieferungen und Leistungen', description: 'Trade receivables' },
-          { id: '1300', number: '1300', name: 'Sonstige Vermögensgegenstände', description: 'Other receivables' },
-          { id: '1400', number: '1400', name: 'Abziehbare Vorsteuer', description: 'Deductible input VAT' },
+        id: '1-12',
+        range: '12-15',
+        name: 'Forderungen',
+        subgroups: [
+          {
+            id: '1-1200',
+            range: '1200-1299',
+            name: 'Forderungen aus Lieferungen',
+            accounts: [
+              { id: '1200', number: '1200', name: 'Forderungen aus Lieferungen und Leistungen', nameEn: 'Trade receivables' },
+              { id: '1210', number: '1210', name: 'Forderungen Inland', nameEn: 'Domestic receivables' },
+              { id: '1220', number: '1220', name: 'Forderungen Ausland', nameEn: 'Foreign receivables' },
+            ]
+          },
+          {
+            id: '1-1300',
+            range: '1300-1399',
+            name: 'Sonstige Vermögensgegenstände',
+            accounts: [
+              { id: '1300', number: '1300', name: 'Sonstige Vermögensgegenstände', nameEn: 'Other assets' },
+              { id: '1310', number: '1310', name: 'Forderungen gegen Personal', nameEn: 'Receivables from employees' },
+            ]
+          },
+          {
+            id: '1-1400',
+            range: '1400-1499',
+            name: 'Vorsteuer',
+            accounts: [
+              { id: '1400', number: '1400', name: 'Abziehbare Vorsteuer', nameEn: 'Deductible input VAT' },
+              { id: '1401', number: '1401', name: 'Abziehbare Vorsteuer 7%', nameEn: 'Input VAT 7%' },
+              { id: '1406', number: '1406', name: 'Abziehbare Vorsteuer 19%', nameEn: 'Input VAT 19%' },
+            ]
+          }
         ]
       },
       {
-        id: '1-kasse',
-        range: '1600-1899',
-        name: 'Kassenbestand, Guthaben bei Kreditinstituten',
-        accounts: [
-          { id: '1600', number: '1600', name: 'Kasse', description: 'Cash' },
-          { id: '1700', number: '1700', name: 'Bank (Postbank)', description: 'Bank (Postbank)' },
-          { id: '1800', number: '1800', name: 'Bank', description: 'Bank' },
+        id: '1-16',
+        range: '16-18',
+        name: 'Liquide Mittel',
+        subgroups: [
+          {
+            id: '1-1600',
+            range: '1600-1699',
+            name: 'Kasse',
+            accounts: [
+              { id: '1600', number: '1600', name: 'Kasse', nameEn: 'Cash on hand' },
+              { id: '1610', number: '1610', name: 'Nebenkassen', nameEn: 'Petty cash' },
+            ]
+          },
+          {
+            id: '1-1700',
+            range: '1700-1899',
+            name: 'Bankguthaben',
+            accounts: [
+              { id: '1700', number: '1700', name: 'Postbank', nameEn: 'Postbank' },
+              { id: '1800', number: '1800', name: 'Bank', nameEn: 'Bank' },
+              { id: '1810', number: '1810', name: 'Commerzbank', nameEn: 'Commerzbank' },
+              { id: '1820', number: '1820', name: 'Deutsche Bank', nameEn: 'Deutsche Bank' },
+            ]
+          }
         ]
       }
     ]
@@ -118,34 +290,58 @@ const chartOfAccounts: AccountClass[] = [
     id: '2',
     number: '2',
     name: 'Eigenkapital',
-    color: 'bg-violet-500',
+    nameEn: 'Equity',
     groups: [
       {
-        id: '2-kapital',
-        range: '2000-2099',
+        id: '2-20',
+        range: '20-24',
         name: 'Kapital',
-        accounts: [
-          { id: '2000', number: '2000', name: 'Festkapital', description: 'Fixed capital' },
-          { id: '2010', number: '2010', name: 'Variables Kapital', description: 'Variable capital' },
+        subgroups: [
+          {
+            id: '2-2000',
+            range: '2000-2049',
+            name: 'Festkapital',
+            accounts: [
+              { id: '2000', number: '2000', name: 'Festkapital', nameEn: 'Fixed capital' },
+              { id: '2010', number: '2010', name: 'Variables Kapital', nameEn: 'Variable capital' },
+            ]
+          },
+          {
+            id: '2-2100',
+            range: '2100-2199',
+            name: 'Privatentnahmen',
+            accounts: [
+              { id: '2100', number: '2100', name: 'Privatentnahmen allgemein', nameEn: 'Private withdrawals' },
+              { id: '2130', number: '2130', name: 'Privatsteuern', nameEn: 'Private taxes' },
+            ]
+          },
+          {
+            id: '2-2180',
+            range: '2180-2199',
+            name: 'Privateinlagen',
+            accounts: [
+              { id: '2180', number: '2180', name: 'Privateinlagen', nameEn: 'Private deposits' },
+            ]
+          }
         ]
       },
       {
-        id: '2-privat',
-        range: '2100-2499',
-        name: 'Privat',
-        accounts: [
-          { id: '2100', number: '2100', name: 'Privatentnahmen allgemein', description: 'Private withdrawals general' },
-          { id: '2180', number: '2180', name: 'Privateinlagen', description: 'Private deposits' },
-        ]
-      },
-      {
-        id: '2-rueckl',
-        range: '2900-2999',
-        name: 'Gezeichnetes Kapital / Rücklagen',
-        accounts: [
-          { id: '2900', number: '2900', name: 'Gezeichnetes Kapital', description: 'Subscribed capital' },
-          { id: '2920', number: '2920', name: 'Kapitalrücklage', description: 'Capital reserves' },
-          { id: '2960', number: '2960', name: 'Andere Gewinnrücklagen', description: 'Other revenue reserves' },
+        id: '2-29',
+        range: '29',
+        name: 'Rücklagen',
+        subgroups: [
+          {
+            id: '2-2900',
+            range: '2900-2999',
+            name: 'Gezeichnetes Kapital / Rücklagen',
+            accounts: [
+              { id: '2900', number: '2900', name: 'Gezeichnetes Kapital', nameEn: 'Subscribed capital' },
+              { id: '2920', number: '2920', name: 'Kapitalrücklage', nameEn: 'Capital reserves' },
+              { id: '2950', number: '2950', name: 'Gewinnrücklagen', nameEn: 'Revenue reserves' },
+              { id: '2970', number: '2970', name: 'Gewinnvortrag', nameEn: 'Profit carried forward' },
+              { id: '2978', number: '2978', name: 'Verlustvortrag', nameEn: 'Loss carried forward' },
+            ]
+          }
         ]
       }
     ]
@@ -154,27 +350,85 @@ const chartOfAccounts: AccountClass[] = [
     id: '3',
     number: '3',
     name: 'Fremdkapital',
-    color: 'bg-amber-500',
+    nameEn: 'Liabilities',
     groups: [
       {
-        id: '3-rueckst',
-        range: '3000-3099',
+        id: '3-30',
+        range: '30-31',
         name: 'Rückstellungen',
-        accounts: [
-          { id: '3000', number: '3000', name: 'Rückstellungen für Pensionen', description: 'Provisions for pensions' },
-          { id: '3020', number: '3020', name: 'Steuerrückstellungen', description: 'Tax provisions' },
-          { id: '3070', number: '3070', name: 'Sonstige Rückstellungen', description: 'Other provisions' },
+        subgroups: [
+          {
+            id: '3-3000',
+            range: '3000-3049',
+            name: 'Pensionsrückstellungen',
+            accounts: [
+              { id: '3000', number: '3000', name: 'Rückstellungen für Pensionen', nameEn: 'Pension provisions' },
+            ]
+          },
+          {
+            id: '3-3020',
+            range: '3020-3069',
+            name: 'Steuerrückstellungen',
+            accounts: [
+              { id: '3020', number: '3020', name: 'Steuerrückstellungen', nameEn: 'Tax provisions' },
+              { id: '3030', number: '3030', name: 'Gewerbesteuerrückstellung', nameEn: 'Trade tax provision' },
+            ]
+          },
+          {
+            id: '3-3070',
+            range: '3070-3099',
+            name: 'Sonstige Rückstellungen',
+            accounts: [
+              { id: '3070', number: '3070', name: 'Sonstige Rückstellungen', nameEn: 'Other provisions' },
+              { id: '3075', number: '3075', name: 'Urlaubsrückstellungen', nameEn: 'Holiday provisions' },
+            ]
+          }
         ]
       },
       {
-        id: '3-verbind',
-        range: '3100-3899',
+        id: '3-31',
+        range: '31-38',
         name: 'Verbindlichkeiten',
-        accounts: [
-          { id: '3100', number: '3100', name: 'Anleihen, nicht konvertibel', description: 'Bonds, non-convertible' },
-          { id: '3150', number: '3150', name: 'Verbindlichkeiten gegenüber Kreditinstituten', description: 'Liabilities to banks' },
-          { id: '3300', number: '3300', name: 'Verbindlichkeiten aus Lieferungen und Leistungen', description: 'Trade payables' },
-          { id: '3800', number: '3800', name: 'Umsatzsteuer', description: 'Output VAT' },
+        subgroups: [
+          {
+            id: '3-3100',
+            range: '3100-3199',
+            name: 'Anleihen',
+            accounts: [
+              { id: '3100', number: '3100', name: 'Anleihen, nicht konvertibel', nameEn: 'Non-convertible bonds' },
+              { id: '3120', number: '3120', name: 'Anleihen, konvertibel', nameEn: 'Convertible bonds' },
+            ]
+          },
+          {
+            id: '3-3150',
+            range: '3150-3299',
+            name: 'Verbindlichkeiten Kreditinstitute',
+            accounts: [
+              { id: '3150', number: '3150', name: 'Verbindlichkeiten ggü. Kreditinstituten', nameEn: 'Bank liabilities' },
+              { id: '3160', number: '3160', name: 'Kurzfristige Darlehen', nameEn: 'Short-term loans' },
+              { id: '3170', number: '3170', name: 'Langfristige Darlehen', nameEn: 'Long-term loans' },
+            ]
+          },
+          {
+            id: '3-3300',
+            range: '3300-3499',
+            name: 'Verbindlichkeiten Lieferungen',
+            accounts: [
+              { id: '3300', number: '3300', name: 'Verbindlichkeiten aus L+L', nameEn: 'Trade payables' },
+              { id: '3310', number: '3310', name: 'Verbindlichkeiten Inland', nameEn: 'Domestic payables' },
+              { id: '3320', number: '3320', name: 'Verbindlichkeiten Ausland', nameEn: 'Foreign payables' },
+            ]
+          },
+          {
+            id: '3-3800',
+            range: '3800-3899',
+            name: 'Umsatzsteuer',
+            accounts: [
+              { id: '3800', number: '3800', name: 'Umsatzsteuer', nameEn: 'Output VAT' },
+              { id: '3801', number: '3801', name: 'Umsatzsteuer 7%', nameEn: 'VAT 7%' },
+              { id: '3806', number: '3806', name: 'Umsatzsteuer 19%', nameEn: 'VAT 19%' },
+            ]
+          }
         ]
       }
     ]
@@ -183,27 +437,73 @@ const chartOfAccounts: AccountClass[] = [
     id: '4',
     number: '4',
     name: 'Betriebliche Erträge',
-    color: 'bg-green-500',
+    nameEn: 'Operating Income',
     groups: [
       {
-        id: '4-umsatz',
-        range: '4000-4499',
+        id: '4-40',
+        range: '40-44',
         name: 'Umsatzerlöse',
-        accounts: [
-          { id: '4000', number: '4000', name: 'Umsatzerlöse', description: 'Sales revenues' },
-          { id: '4100', number: '4100', name: 'Steuerfreie Umsätze § 4 Nr. 8 ff. UStG', description: 'Tax-exempt revenues' },
-          { id: '4120', number: '4120', name: 'Steuerfreie Umsätze nach § 4 Nr. 1a UStG', description: 'Export revenues' },
-          { id: '4300', number: '4300', name: 'Erlöse 7 % USt', description: 'Revenues 7% VAT' },
-          { id: '4400', number: '4400', name: 'Erlöse 19 % USt', description: 'Revenues 19% VAT' },
+        subgroups: [
+          {
+            id: '4-4000',
+            range: '4000-4099',
+            name: 'Umsatzerlöse Inland',
+            accounts: [
+              { id: '4000', number: '4000', name: 'Umsatzerlöse', nameEn: 'Sales revenues' },
+              { id: '4010', number: '4010', name: 'Erlöse Leistungen', nameEn: 'Service revenues' },
+            ]
+          },
+          {
+            id: '4-4100',
+            range: '4100-4199',
+            name: 'Steuerfreie Umsätze',
+            accounts: [
+              { id: '4100', number: '4100', name: 'Steuerfreie Umsätze', nameEn: 'Tax-exempt revenues' },
+              { id: '4120', number: '4120', name: 'Steuerfreie Umsätze EG', nameEn: 'EU tax-exempt revenues' },
+              { id: '4125', number: '4125', name: 'Steuerfreie Ausfuhrlieferungen', nameEn: 'Export revenues' },
+            ]
+          },
+          {
+            id: '4-4300',
+            range: '4300-4399',
+            name: 'Erlöse 7% USt',
+            accounts: [
+              { id: '4300', number: '4300', name: 'Erlöse 7% USt', nameEn: 'Revenues 7% VAT' },
+            ]
+          },
+          {
+            id: '4-4400',
+            range: '4400-4499',
+            name: 'Erlöse 19% USt',
+            accounts: [
+              { id: '4400', number: '4400', name: 'Erlöse 19% USt', nameEn: 'Revenues 19% VAT' },
+            ]
+          }
         ]
       },
       {
-        id: '4-sonst',
-        range: '4800-4999',
-        name: 'Sonstige betriebliche Erträge',
-        accounts: [
-          { id: '4830', number: '4830', name: 'Sonstige betriebliche Erträge', description: 'Other operating income' },
-          { id: '4840', number: '4840', name: 'Erträge aus der Währungsumrechnung', description: 'Currency translation gains' },
+        id: '4-46',
+        range: '46-49',
+        name: 'Sonstige Erträge',
+        subgroups: [
+          {
+            id: '4-4600',
+            range: '4600-4699',
+            name: 'Erträge Anlagenabgänge',
+            accounts: [
+              { id: '4600', number: '4600', name: 'Erträge aus Anlageabgängen', nameEn: 'Gains from asset disposal' },
+            ]
+          },
+          {
+            id: '4-4700',
+            range: '4700-4899',
+            name: 'Sonstige betriebliche Erträge',
+            accounts: [
+              { id: '4700', number: '4700', name: 'Sonstige betriebliche Erträge', nameEn: 'Other operating income' },
+              { id: '4730', number: '4730', name: 'Erhaltene Skonti', nameEn: 'Discounts received' },
+              { id: '4780', number: '4780', name: 'Erträge aus Währungsgewinnen', nameEn: 'Currency gains' },
+            ]
+          }
         ]
       }
     ]
@@ -212,25 +512,67 @@ const chartOfAccounts: AccountClass[] = [
     id: '5',
     number: '5',
     name: 'Materialaufwand',
-    color: 'bg-red-400',
+    nameEn: 'Material Costs',
     groups: [
       {
-        id: '5-material',
-        range: '5000-5199',
-        name: 'Material- und Stoffverbrauch',
-        accounts: [
-          { id: '5000', number: '5000', name: 'Aufwendungen für Roh-, Hilfs- und Betriebsstoffe', description: 'Expenses for raw materials' },
-          { id: '5100', number: '5100', name: 'Einkauf Roh-, Hilfs- und Betriebsstoffe', description: 'Purchase of raw materials' },
+        id: '5-50',
+        range: '50-54',
+        name: 'Aufwand für Roh-, Hilfs- und Betriebsstoffe',
+        subgroups: [
+          {
+            id: '5-5000',
+            range: '5000-5199',
+            name: 'Einkauf Roh-, Hilfs- und Betriebsstoffe',
+            accounts: [
+              { id: '5000', number: '5000', name: 'Einkauf Roh-, Hilfs- und Betriebsstoffe', nameEn: 'Purchase raw materials' },
+              { id: '5100', number: '5100', name: 'Einkauf Hilfsstoffe', nameEn: 'Purchase supplies' },
+            ]
+          },
+          {
+            id: '5-5200',
+            range: '5200-5399',
+            name: 'Wareneingang',
+            accounts: [
+              { id: '5200', number: '5200', name: 'Wareneingang', nameEn: 'Goods received' },
+              { id: '5300', number: '5300', name: 'Wareneingang 7% Vorsteuer', nameEn: 'Goods received 7% VAT' },
+              { id: '5400', number: '5400', name: 'Wareneingang 19% Vorsteuer', nameEn: 'Goods received 19% VAT' },
+            ]
+          }
         ]
       },
       {
-        id: '5-waren',
-        range: '5200-5599',
-        name: 'Wareneingang',
-        accounts: [
-          { id: '5200', number: '5200', name: 'Wareneingang', description: 'Goods received' },
-          { id: '5300', number: '5300', name: 'Wareneingang 7 % Vorsteuer', description: 'Goods received 7% input VAT' },
-          { id: '5400', number: '5400', name: 'Wareneingang 19 % Vorsteuer', description: 'Goods received 19% input VAT' },
+        id: '5-55',
+        range: '55-59',
+        name: 'Aufwand für bezogene Leistungen',
+        subgroups: [
+          {
+            id: '5-5500',
+            range: '5500-5799',
+            name: 'Fremdleistungen',
+            accounts: [
+              { id: '5500', number: '5500', name: 'Aufwand für bezogene Leistungen', nameEn: 'Purchased services' },
+              { id: '5600', number: '5600', name: 'Fremdleistungen', nameEn: 'Subcontracted services' },
+              { id: '5700', number: '5700', name: 'Lohnarbeiten', nameEn: 'Contract labor' },
+            ]
+          },
+          {
+            id: '5-5800',
+            range: '5800-5899',
+            name: 'Bezugsnebenkosten',
+            accounts: [
+              { id: '5800', number: '5800', name: 'Bezugsnebenkosten', nameEn: 'Acquisition costs' },
+              { id: '5880', number: '5880', name: 'Bezugsnebenkosten Waren', nameEn: 'Acquisition costs goods' },
+            ]
+          },
+          {
+            id: '5-5900',
+            range: '5900-5999',
+            name: 'Skonti, Rabatte',
+            accounts: [
+              { id: '5900', number: '5900', name: 'Erhaltene Skonti', nameEn: 'Discounts received' },
+              { id: '5950', number: '5950', name: 'Erhaltene Boni', nameEn: 'Bonuses received' },
+            ]
+          }
         ]
       }
     ]
@@ -238,41 +580,65 @@ const chartOfAccounts: AccountClass[] = [
   {
     id: '6',
     number: '6',
-    name: 'Personalaufwand / Sonstige Aufwendungen',
-    color: 'bg-orange-500',
+    name: 'Personalaufwand',
+    nameEn: 'Personnel Costs',
     groups: [
       {
-        id: '6-personal',
-        range: '6000-6199',
-        name: 'Personalaufwand',
-        accounts: [
-          { id: '6000', number: '6000', name: 'Löhne und Gehälter', description: 'Wages and salaries' },
-          { id: '6010', number: '6010', name: 'Löhne', description: 'Wages' },
-          { id: '6020', number: '6020', name: 'Gehälter', description: 'Salaries' },
-          { id: '6100', number: '6100', name: 'Soziale Abgaben und Aufwendungen', description: 'Social security contributions' },
+        id: '6-60',
+        range: '60-63',
+        name: 'Löhne und Gehälter',
+        subgroups: [
+          {
+            id: '6-6000',
+            range: '6000-6099',
+            name: 'Löhne',
+            accounts: [
+              { id: '6000', number: '6000', name: 'Löhne', nameEn: 'Wages' },
+              { id: '6010', number: '6010', name: 'Hilfslöhne', nameEn: 'Auxiliary wages' },
+            ]
+          },
+          {
+            id: '6-6100',
+            range: '6100-6199',
+            name: 'Gehälter',
+            accounts: [
+              { id: '6100', number: '6100', name: 'Gehälter', nameEn: 'Salaries' },
+              { id: '6110', number: '6110', name: 'Geschäftsführergehälter', nameEn: 'Management salaries' },
+            ]
+          },
+          {
+            id: '6-6200',
+            range: '6200-6299',
+            name: 'Aushilfslöhne',
+            accounts: [
+              { id: '6200', number: '6200', name: 'Aushilfslöhne', nameEn: 'Temporary wages' },
+            ]
+          }
         ]
       },
       {
-        id: '6-abschr',
-        range: '6200-6299',
-        name: 'Abschreibungen',
-        accounts: [
-          { id: '6200', number: '6200', name: 'Abschreibungen auf immaterielle Vermögensgegenstände', description: 'Depreciation on intangible assets' },
-          { id: '6220', number: '6220', name: 'Abschreibungen auf Sachanlagen', description: 'Depreciation on tangible assets' },
-        ]
-      },
-      {
-        id: '6-sonst',
-        range: '6300-6899',
-        name: 'Sonstige betriebliche Aufwendungen',
-        accounts: [
-          { id: '6300', number: '6300', name: 'Sonstige betriebliche Aufwendungen', description: 'Other operating expenses' },
-          { id: '6310', number: '6310', name: 'Miete (unbewegliche Wirtschaftsgüter)', description: 'Rent (immovable assets)' },
-          { id: '6400', number: '6400', name: 'Versicherungen', description: 'Insurance' },
-          { id: '6500', number: '6500', name: 'Fahrzeugkosten', description: 'Vehicle costs' },
-          { id: '6600', number: '6600', name: 'Werbekosten', description: 'Advertising costs' },
-          { id: '6800', number: '6800', name: 'Porto', description: 'Postage' },
-          { id: '6805', number: '6805', name: 'Telefon', description: 'Telephone' },
+        id: '6-64',
+        range: '64-69',
+        name: 'Soziale Abgaben',
+        subgroups: [
+          {
+            id: '6-6400',
+            range: '6400-6499',
+            name: 'Sozialversicherung',
+            accounts: [
+              { id: '6400', number: '6400', name: 'Gesetzliche Sozialaufwendungen', nameEn: 'Statutory social security' },
+              { id: '6410', number: '6410', name: 'Arbeitgeberanteil Sozialversicherung', nameEn: 'Employer social security' },
+            ]
+          },
+          {
+            id: '6-6500',
+            range: '6500-6599',
+            name: 'Sonstige Personalkosten',
+            accounts: [
+              { id: '6500', number: '6500', name: 'Freiwillige soziale Aufwendungen', nameEn: 'Voluntary social costs' },
+              { id: '6520', number: '6520', name: 'Zuschüsse Krankenkasse', nameEn: 'Health insurance subsidies' },
+            ]
+          }
         ]
       }
     ]
@@ -280,601 +646,777 @@ const chartOfAccounts: AccountClass[] = [
   {
     id: '7',
     number: '7',
-    name: 'Finanzerträge und -aufwendungen',
-    color: 'bg-cyan-500',
+    name: 'Sonstige Aufwendungen',
+    nameEn: 'Other Operating Expenses',
     groups: [
       {
-        id: '7-beteil',
-        range: '7000-7099',
-        name: 'Erträge aus Beteiligungen',
-        accounts: [
-          { id: '7000', number: '7000', name: 'Erträge aus Beteiligungen', description: 'Income from participations' },
+        id: '7-70',
+        range: '70-71',
+        name: 'Raumkosten',
+        subgroups: [
+          {
+            id: '7-7000',
+            range: '7000-7099',
+            name: 'Miete',
+            accounts: [
+              { id: '7000', number: '7000', name: 'Miete (unbewegliche Wirtschaftsgüter)', nameEn: 'Rent (real estate)' },
+              { id: '7010', number: '7010', name: 'Pacht', nameEn: 'Lease' },
+            ]
+          },
+          {
+            id: '7-7100',
+            range: '7100-7199',
+            name: 'Nebenkosten',
+            accounts: [
+              { id: '7100', number: '7100', name: 'Heizung', nameEn: 'Heating' },
+              { id: '7110', number: '7110', name: 'Strom', nameEn: 'Electricity' },
+              { id: '7120', number: '7120', name: 'Wasser', nameEn: 'Water' },
+              { id: '7130', number: '7130', name: 'Gas', nameEn: 'Gas' },
+            ]
+          }
         ]
       },
       {
-        id: '7-zinsen',
-        range: '7100-7399',
-        name: 'Zinsen und ähnliche Erträge/Aufwendungen',
-        accounts: [
-          { id: '7100', number: '7100', name: 'Sonstige Zinsen und ähnliche Erträge', description: 'Other interest income' },
-          { id: '7300', number: '7300', name: 'Zinsen und ähnliche Aufwendungen', description: 'Interest expenses' },
+        id: '7-72',
+        range: '72-74',
+        name: 'Fahrzeugkosten',
+        subgroups: [
+          {
+            id: '7-7200',
+            range: '7200-7299',
+            name: 'Kfz-Kosten',
+            accounts: [
+              { id: '7200', number: '7200', name: 'Kfz-Betriebskosten', nameEn: 'Vehicle operating costs' },
+              { id: '7210', number: '7210', name: 'Kfz-Steuer', nameEn: 'Vehicle tax' },
+              { id: '7220', number: '7220', name: 'Kfz-Versicherungen', nameEn: 'Vehicle insurance' },
+              { id: '7230', number: '7230', name: 'Kfz-Reparaturen', nameEn: 'Vehicle repairs' },
+            ]
+          },
+          {
+            id: '7-7300',
+            range: '7300-7399',
+            name: 'Reisekosten',
+            accounts: [
+              { id: '7300', number: '7300', name: 'Reisekosten Arbeitnehmer', nameEn: 'Employee travel costs' },
+              { id: '7310', number: '7310', name: 'Reisekosten Unternehmer', nameEn: 'Owner travel costs' },
+              { id: '7350', number: '7350', name: 'Bewirtungskosten', nameEn: 'Entertainment costs' },
+            ]
+          }
         ]
       },
       {
-        id: '7-steuer',
-        range: '7600-7699',
-        name: 'Steuern vom Einkommen und Ertrag',
-        accounts: [
-          { id: '7600', number: '7600', name: 'Körperschaftsteuer', description: 'Corporate income tax' },
-          { id: '7610', number: '7610', name: 'Gewerbesteuer', description: 'Trade tax' },
+        id: '7-75',
+        range: '75-79',
+        name: 'Verwaltungskosten',
+        subgroups: [
+          {
+            id: '7-7500',
+            range: '7500-7599',
+            name: 'Büro und Kommunikation',
+            accounts: [
+              { id: '7500', number: '7500', name: 'Bürobedarf', nameEn: 'Office supplies' },
+              { id: '7510', number: '7510', name: 'Porto', nameEn: 'Postage' },
+              { id: '7520', number: '7520', name: 'Telefon', nameEn: 'Telephone' },
+              { id: '7530', number: '7530', name: 'Internet', nameEn: 'Internet' },
+            ]
+          },
+          {
+            id: '7-7600',
+            range: '7600-7699',
+            name: 'Werbung',
+            accounts: [
+              { id: '7600', number: '7600', name: 'Werbekosten', nameEn: 'Advertising costs' },
+              { id: '7610', number: '7610', name: 'Repräsentationskosten', nameEn: 'Representation costs' },
+            ]
+          },
+          {
+            id: '7-7700',
+            range: '7700-7799',
+            name: 'Versicherungen',
+            accounts: [
+              { id: '7700', number: '7700', name: 'Versicherungen', nameEn: 'Insurance' },
+              { id: '7710', number: '7710', name: 'Betriebliche Versicherungen', nameEn: 'Business insurance' },
+            ]
+          },
+          {
+            id: '7-7800',
+            range: '7800-7899',
+            name: 'Beratungskosten',
+            accounts: [
+              { id: '7800', number: '7800', name: 'Rechts- und Beratungskosten', nameEn: 'Legal and consulting' },
+              { id: '7810', number: '7810', name: 'Buchführungskosten', nameEn: 'Accounting costs' },
+              { id: '7820', number: '7820', name: 'Abschlusskosten', nameEn: 'Audit costs' },
+            ]
+          }
         ]
       }
     ]
   }
 ];
 
-// Checkbox component
-const Checkbox = ({ checked, indeterminate, onChange, className = '' }: {
+// =============================================================================
+// UTILITY FUNCTIONS
+// =============================================================================
+
+function getAllAccountIds(data: AccountClass[]): string[] {
+  const ids: string[] = [];
+  data.forEach(cls => {
+    cls.groups.forEach(group => {
+      group.subgroups.forEach(subgroup => {
+        subgroup.accounts.forEach(account => {
+          ids.push(account.id);
+        });
+      });
+    });
+  });
+  return ids;
+}
+
+function filterAccounts(data: AccountClass[], searchTerm: string): AccountClass[] {
+  if (!searchTerm.trim()) return data;
+  const term = searchTerm.toLowerCase();
+
+  return data.map(cls => ({
+    ...cls,
+    groups: cls.groups.map(group => ({
+      ...group,
+      subgroups: group.subgroups.map(subgroup => ({
+        ...subgroup,
+        accounts: subgroup.accounts.filter(account =>
+          account.number.includes(term) ||
+          account.name.toLowerCase().includes(term) ||
+          (account.nameEn && account.nameEn.toLowerCase().includes(term))
+        )
+      })).filter(subgroup => subgroup.accounts.length > 0)
+    })).filter(group => group.subgroups.length > 0)
+  })).filter(cls => cls.groups.length > 0);
+}
+
+// =============================================================================
+// COMPONENTS
+// =============================================================================
+
+// Checkbox with indeterminate state
+function Checkbox({
+  checked,
+  indeterminate = false,
+  onChange,
+  disabled = false
+}: {
   checked: boolean;
   indeterminate?: boolean;
   onChange: () => void;
-  className?: string;
-}) => {
-  return (
-    <button
-      onClick={(e) => { e.stopPropagation(); onChange(); }}
-      className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all duration-150 ${
-        checked || indeterminate
-          ? 'bg-blue-600 border-blue-600 text-white'
-          : 'border-gray-300 hover:border-gray-400 bg-white'
-      } ${className}`}
-    >
-      {checked && <Check size={14} strokeWidth={3} />}
-      {indeterminate && !checked && <div className="w-2.5 h-0.5 bg-white rounded" />}
-    </button>
-  );
-};
+  disabled?: boolean;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
 
-// Account row component
-const AccountRow = ({
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.indeterminate = indeterminate;
+    }
+  }, [indeterminate]);
+
+  return (
+    <label className="relative flex items-center justify-center w-5 h-5 cursor-pointer">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        disabled={disabled}
+        className="sr-only peer"
+      />
+      <div className={`
+        w-5 h-5 rounded border-2 flex items-center justify-center transition-all
+        ${checked || indeterminate
+          ? 'bg-[#006a67] border-[#006a67]'
+          : 'bg-white border-[#425164]/40 hover:border-[#006a67]'
+        }
+        ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
+      `}>
+        {checked && <Check size={14} className="text-white" strokeWidth={3} />}
+        {indeterminate && !checked && <Minus size={14} className="text-white" strokeWidth={3} />}
+      </div>
+    </label>
+  );
+}
+
+// Highlight search term
+function HighlightText({ text, searchTerm }: { text: string; searchTerm: string }) {
+  if (!searchTerm.trim()) return <>{text}</>;
+
+  const regex = new RegExp(`(${searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  const parts = text.split(regex);
+
+  return (
+    <>
+      {parts.map((part, i) =>
+        regex.test(part) ? (
+          <mark key={i} className="bg-[#cce8e6] text-[#006a67] px-0.5 rounded">{part}</mark>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+// Level 4: Individual Account Row
+function AccountRow({
   account,
   isSelected,
   onToggle,
-  searchQuery
+  searchTerm
 }: {
   account: Account;
   isSelected: boolean;
   onToggle: () => void;
-  searchQuery: string;
-}) => {
-  const highlightText = (text: string, query: string) => {
-    if (!query.trim()) return text;
-    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-    const parts = text.split(regex);
-    return parts.map((part, i) =>
-      regex.test(part) ? <mark key={i} className="bg-yellow-200 rounded px-0.5">{part}</mark> : part
-    );
-  };
-
+  searchTerm: string;
+}) {
   return (
     <div
-      className={`group flex items-center gap-4 px-4 py-3 border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors cursor-pointer ${
-        isSelected ? 'bg-blue-50 hover:bg-blue-100' : ''
-      }`}
+      className={`
+        flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors
+        hover:bg-[#f2f4f8] group
+        ${isSelected ? 'bg-[#cce8e6]/30' : ''}
+      `}
       onClick={onToggle}
     >
       <Checkbox checked={isSelected} onChange={onToggle} />
-      <div className="w-20 font-mono text-sm font-medium text-gray-700">
-        {highlightText(account.number, searchQuery)}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-sm text-gray-900 truncate">
-          {highlightText(account.name, searchQuery)}
-        </div>
-        {account.description && (
-          <div className="text-xs text-gray-500 truncate mt-0.5">
-            {highlightText(account.description, searchQuery)}
-          </div>
-        )}
-      </div>
-      <div className={`opacity-0 group-hover:opacity-100 transition-opacity text-xs px-2 py-1 rounded-full ${
-        isSelected ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
-      }`}>
-        {isSelected ? 'Active' : 'Click to activate'}
-      </div>
+      <span className="font-mono text-sm text-[#006a67] font-medium w-14 shrink-0">
+        <HighlightText text={account.number} searchTerm={searchTerm} />
+      </span>
+      <span className="text-sm text-[#1f2530] flex-1">
+        <HighlightText text={account.name} searchTerm={searchTerm} />
+      </span>
+      {account.nameEn && (
+        <span className="text-xs text-[#425164] hidden lg:block">
+          <HighlightText text={account.nameEn} searchTerm={searchTerm} />
+        </span>
+      )}
     </div>
   );
-};
+}
 
-// Group card component
-const GroupCard = ({
-  group,
-  classColor,
-  isExpanded,
-  onToggle,
+// Level 3: Subgroup
+function SubgroupSection({
+  subgroup,
   selectedAccounts,
   onToggleAccount,
-  onToggleAll,
-  searchQuery
+  onToggleSubgroup,
+  searchTerm,
+  defaultExpanded
 }: {
-  group: AccountGroup;
-  classColor: string;
-  isExpanded: boolean;
-  onToggle: () => void;
+  subgroup: AccountSubgroup;
   selectedAccounts: Set<string>;
   onToggleAccount: (id: string) => void;
-  onToggleAll: (ids: string[], select: boolean) => void;
-  searchQuery: string;
-}) => {
-  const accountIds = group.accounts.map(a => a.id);
+  onToggleSubgroup: (ids: string[]) => void;
+  searchTerm: string;
+  defaultExpanded: boolean;
+}) {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+
+  useEffect(() => {
+    if (searchTerm) setIsExpanded(true);
+  }, [searchTerm]);
+
+  const accountIds = subgroup.accounts.map(a => a.id);
   const selectedCount = accountIds.filter(id => selectedAccounts.has(id)).length;
   const allSelected = selectedCount === accountIds.length;
   const someSelected = selectedCount > 0 && selectedCount < accountIds.length;
 
   return (
-    <div className={`rounded-xl border border-gray-200 overflow-hidden transition-all duration-200 ${
-      isExpanded ? 'shadow-md' : 'hover:shadow-sm'
-    }`}>
+    <div className="border-l-2 border-[#d3e4ea] ml-4">
       <div
-        className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${
-          isExpanded ? 'bg-gray-50' : 'bg-white hover:bg-gray-50'
-        }`}
-        onClick={onToggle}
+        className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-[#f2f4f8] transition-colors"
+        onClick={() => setIsExpanded(!isExpanded)}
       >
-        <Checkbox
-          checked={allSelected}
-          indeterminate={someSelected}
-          onChange={() => onToggleAll(accountIds, !allSelected)}
-        />
-        <div className={`w-1 h-8 rounded-full ${classColor}`} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
-              {group.range}
-            </span>
-            <h3 className="font-medium text-gray-900 truncate">{group.name}</h3>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          {selectedCount > 0 && (
-            <span className="text-xs font-medium text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
-              {selectedCount} selected
-            </span>
+        <button className="p-0.5 hover:bg-[#d3e4ea] rounded transition-colors">
+          {isExpanded ? (
+            <ChevronDown size={16} className="text-[#425164]" />
+          ) : (
+            <ChevronRight size={16} className="text-[#425164]" />
           )}
-          <span className="text-sm text-gray-500">{group.accounts.length} accounts</span>
-          <div className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>
-            <ChevronDown size={20} className="text-gray-400" />
-          </div>
+        </button>
+        <div onClick={e => e.stopPropagation()}>
+          <Checkbox
+            checked={allSelected}
+            indeterminate={someSelected}
+            onChange={() => onToggleSubgroup(accountIds)}
+          />
         </div>
+        <span className="font-mono text-xs text-[#425164] bg-[#ebeef3] px-1.5 py-0.5 rounded">
+          {subgroup.range}
+        </span>
+        <span className="text-sm text-[#1f2530] font-medium flex-1">
+          {subgroup.name}
+        </span>
+        <span className="text-xs text-[#425164] tabular-nums">
+          {selectedCount > 0 && (
+            <span className="text-[#006a67] font-medium">{selectedCount}/</span>
+          )}
+          {subgroup.accounts.length}
+        </span>
       </div>
 
       {isExpanded && (
-        <div className="border-t border-gray-200 bg-white">
-          {group.accounts.map(account => (
+        <div className="ml-4 border-l border-[#e5e8ed]">
+          {subgroup.accounts.map(account => (
             <AccountRow
               key={account.id}
               account={account}
               isSelected={selectedAccounts.has(account.id)}
               onToggle={() => onToggleAccount(account.id)}
-              searchQuery={searchQuery}
+              searchTerm={searchTerm}
             />
           ))}
         </div>
       )}
     </div>
   );
-};
+}
 
-// Class tab/pill component
-const ClassPill = ({
+// Level 2: Group
+function GroupSection({
+  group,
+  selectedAccounts,
+  onToggleAccount,
+  onToggleGroup,
+  searchTerm,
+  defaultExpanded
+}: {
+  group: AccountGroup;
+  selectedAccounts: Set<string>;
+  onToggleAccount: (id: string) => void;
+  onToggleGroup: (ids: string[]) => void;
+  searchTerm: string;
+  defaultExpanded: boolean;
+}) {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+
+  useEffect(() => {
+    if (searchTerm) setIsExpanded(true);
+  }, [searchTerm]);
+
+  const allAccountIds = group.subgroups.flatMap(sg => sg.accounts.map(a => a.id));
+  const selectedCount = allAccountIds.filter(id => selectedAccounts.has(id)).length;
+  const allSelected = selectedCount === allAccountIds.length && allAccountIds.length > 0;
+  const someSelected = selectedCount > 0 && selectedCount < allAccountIds.length;
+
+  return (
+    <div className="bg-white rounded-lg border border-[#e5e8ed] overflow-hidden">
+      <div
+        className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-[#f6fafe] transition-colors border-b border-[#e5e8ed]"
+        onClick={() => setIsExpanded(!isExpanded)}
+      >
+        <button className="p-0.5 hover:bg-[#d3e4ea] rounded transition-colors">
+          {isExpanded ? (
+            <ChevronDown size={18} className="text-[#425164]" />
+          ) : (
+            <ChevronRight size={18} className="text-[#425164]" />
+          )}
+        </button>
+        <div onClick={e => e.stopPropagation()}>
+          <Checkbox
+            checked={allSelected}
+            indeterminate={someSelected}
+            onChange={() => onToggleGroup(allAccountIds)}
+          />
+        </div>
+        <span className="font-mono text-sm text-[#006a67] font-semibold bg-[#cce8e6] px-2 py-0.5 rounded">
+          {group.range}
+        </span>
+        <span className="text-[#1f2530] font-semibold flex-1">
+          {group.name}
+        </span>
+        <span className="text-sm text-[#425164] tabular-nums">
+          {selectedCount > 0 && (
+            <span className="text-[#006a67] font-medium">{selectedCount}/</span>
+          )}
+          {allAccountIds.length} accounts
+        </span>
+      </div>
+
+      {isExpanded && (
+        <div className="py-2">
+          {group.subgroups.map(subgroup => (
+            <SubgroupSection
+              key={subgroup.id}
+              subgroup={subgroup}
+              selectedAccounts={selectedAccounts}
+              onToggleAccount={onToggleAccount}
+              onToggleSubgroup={onToggleGroup}
+              searchTerm={searchTerm}
+              defaultExpanded={!!searchTerm}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Level 1: Class
+function ClassSection({
   accountClass,
+  selectedAccounts,
+  onToggleAccount,
+  onToggleClass,
+  searchTerm,
   isActive,
-  onClick,
-  selectedCount,
 }: {
   accountClass: AccountClass;
+  selectedAccounts: Set<string>;
+  onToggleAccount: (id: string) => void;
+  onToggleClass: (ids: string[]) => void;
+  searchTerm: string;
   isActive: boolean;
-  onClick: () => void;
-  selectedCount: number;
-}) => {
-  return (
-    <button
-      onClick={onClick}
-      className={`relative flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${
-        isActive
-          ? 'bg-gray-900 text-white shadow-lg'
-          : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
-      }`}
-    >
-      <div className={`w-3 h-3 rounded-full ${accountClass.color} ${isActive ? 'ring-2 ring-white ring-offset-1' : ''}`} />
-      <span className="font-mono">{accountClass.number}</span>
-      <span className="hidden sm:inline truncate max-w-[120px]">{accountClass.name}</span>
-      {selectedCount > 0 && (
-        <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
-          isActive ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
-        }`}>
-          {selectedCount}
-        </span>
-      )}
-    </button>
+}) {
+  const [isExpanded, setIsExpanded] = useState(true);
+
+  useEffect(() => {
+    if (searchTerm) setIsExpanded(true);
+  }, [searchTerm]);
+
+  const allAccountIds = accountClass.groups.flatMap(g =>
+    g.subgroups.flatMap(sg => sg.accounts.map(a => a.id))
   );
-};
+  const selectedCount = allAccountIds.filter(id => selectedAccounts.has(id)).length;
+  const allSelected = selectedCount === allAccountIds.length && allAccountIds.length > 0;
+  const someSelected = selectedCount > 0 && selectedCount < allAccountIds.length;
 
-// View mode toggle
-const ViewToggle = ({ view, setView }: { view: 'cards' | 'list'; setView: (v: 'cards' | 'list') => void }) => (
-  <div className="flex items-center bg-gray-100 rounded-lg p-1">
-    <button
-      onClick={() => setView('cards')}
-      className={`p-2 rounded-md transition-colors ${view === 'cards' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+  return (
+    <div
+      id={`class-${accountClass.number}`}
+      className={`rounded-xl overflow-hidden transition-shadow ${isActive ? 'ring-2 ring-[#006a67]' : ''}`}
     >
-      <LayoutGrid size={18} />
-    </button>
-    <button
-      onClick={() => setView('list')}
-      className={`p-2 rounded-md transition-colors ${view === 'list' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
-    >
-      <List size={18} />
-    </button>
-  </div>
-);
+      {/* Class Header */}
+      <div
+        className="bg-[#1f2530] text-white px-5 py-4 cursor-pointer"
+        onClick={() => setIsExpanded(!isExpanded)}
+      >
+        <div className="flex items-center gap-4">
+          <button className="p-1 hover:bg-white/10 rounded transition-colors">
+            {isExpanded ? (
+              <ChevronDown size={20} className="text-white" />
+            ) : (
+              <ChevronRight size={20} className="text-white" />
+            )}
+          </button>
+          <div onClick={e => e.stopPropagation()}>
+            <Checkbox
+              checked={allSelected}
+              indeterminate={someSelected}
+              onChange={() => onToggleClass(allAccountIds)}
+            />
+          </div>
+          <div className="flex items-center gap-3 flex-1">
+            <span className="text-2xl font-bold font-mono text-[#b3eee6]">
+              {accountClass.number}
+            </span>
+            <div>
+              <h2 className="text-lg font-semibold">{accountClass.name}</h2>
+              <p className="text-sm text-white/70">{accountClass.nameEn}</p>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-sm text-white/70">
+              {selectedCount > 0 && (
+                <span className="text-[#b3eee6] font-medium">{selectedCount} selected / </span>
+              )}
+              {allAccountIds.length} accounts
+            </div>
+          </div>
+        </div>
+      </div>
 
-// Main component
-export default function ChartOfAccountsPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeClass, setActiveClass] = useState<string | null>(null);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+      {/* Groups */}
+      {isExpanded && (
+        <div className="bg-[#f2f4f8] p-4 space-y-3">
+          {accountClass.groups.map(group => (
+            <GroupSection
+              key={group.id}
+              group={group}
+              selectedAccounts={selectedAccounts}
+              onToggleAccount={onToggleAccount}
+              onToggleGroup={onToggleClass}
+              searchTerm={searchTerm}
+              defaultExpanded={!!searchTerm || accountClass.groups.length <= 2}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Class Navigation Pills
+function ClassNav({
+  classes,
+  activeClass,
+  onSelect,
+  selectedCounts
+}: {
+  classes: AccountClass[];
+  activeClass: string | null;
+  onSelect: (id: string) => void;
+  selectedCounts: Record<string, { selected: number; total: number }>;
+}) {
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-2 hide-scrollbar">
+      {classes.map(cls => {
+        const counts = selectedCounts[cls.id] || { selected: 0, total: 0 };
+        const isActive = activeClass === cls.id;
+
+        return (
+          <button
+            key={cls.id}
+            onClick={() => onSelect(cls.id)}
+            className={`
+              relative flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-sm
+              transition-all whitespace-nowrap shrink-0
+              ${isActive
+                ? 'bg-[#006a67] text-white shadow-md'
+                : 'bg-white text-[#1f2530] hover:bg-[#f2f4f8] border border-[#e5e8ed]'
+              }
+            `}
+          >
+            <span className={`font-mono font-bold ${isActive ? 'text-[#b3eee6]' : 'text-[#006a67]'}`}>
+              {cls.number}
+            </span>
+            <span className="hidden sm:inline">{cls.name}</span>
+            {counts.selected > 0 && (
+              <span className={`
+                px-1.5 py-0.5 rounded-full text-xs font-bold
+                ${isActive ? 'bg-white/20 text-white' : 'bg-[#cce8e6] text-[#006a67]'}
+              `}>
+                {counts.selected}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// =============================================================================
+// MAIN APP
+// =============================================================================
+
+export default function App() {
+  const [searchTerm, setSearchTerm] = useState('');
   const [selectedAccounts, setSelectedAccounts] = useState<Set<string>>(new Set());
-  const [viewMode, setViewMode] = useState<'cards' | 'list'>('cards');
+  const [activeClass, setActiveClass] = useState<string | null>(null);
 
   // Filter data based on search
-  const filteredData = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return activeClass
-        ? chartOfAccounts.filter(c => c.id === activeClass)
-        : chartOfAccounts;
-    }
+  const filteredData = useMemo(() =>
+    filterAccounts(chartOfAccounts, searchTerm),
+    [searchTerm]
+  );
 
-    const query = searchQuery.toLowerCase();
-    const filtered: AccountClass[] = [];
-
-    for (const cls of chartOfAccounts) {
-      if (activeClass && cls.id !== activeClass) continue;
-
-      const filteredGroups: AccountGroup[] = [];
-      for (const group of cls.groups) {
-        const filteredAccounts = group.accounts.filter(
-          account =>
-            account.number.toLowerCase().includes(query) ||
-            account.name.toLowerCase().includes(query) ||
-            account.description?.toLowerCase().includes(query)
-        );
-        if (filteredAccounts.length > 0) {
-          filteredGroups.push({ ...group, accounts: filteredAccounts });
-        }
-      }
-      if (filteredGroups.length > 0) {
-        filtered.push({ ...cls, groups: filteredGroups });
-      }
-    }
-    return filtered;
-  }, [searchQuery, activeClass]);
-
-  // Auto-expand groups when searching
-  useMemo(() => {
-    if (searchQuery.trim()) {
-      const groupIds = new Set<string>();
-      filteredData.forEach(cls => {
-        cls.groups.forEach(group => {
-          groupIds.add(group.id);
-        });
-      });
-      setExpandedGroups(groupIds);
-    }
-  }, [searchQuery, filteredData]);
-
-  const toggleGroup = useCallback((groupId: string) => {
-    setExpandedGroups(prev => {
-      const next = new Set(prev);
-      if (next.has(groupId)) {
-        next.delete(groupId);
-      } else {
-        next.add(groupId);
-      }
-      return next;
-    });
-  }, []);
-
-  const toggleAccount = useCallback((accountId: string) => {
-    setSelectedAccounts(prev => {
-      const next = new Set(prev);
-      if (next.has(accountId)) {
-        next.delete(accountId);
-      } else {
-        next.add(accountId);
-      }
-      return next;
-    });
-  }, []);
-
-  const toggleMultipleAccounts = useCallback((ids: string[], select: boolean) => {
-    setSelectedAccounts(prev => {
-      const next = new Set(prev);
-      ids.forEach(id => {
-        if (select) {
-          next.add(id);
-        } else {
-          next.delete(id);
-        }
-      });
-      return next;
-    });
-  }, []);
-
-  // Stats
+  // Calculate stats
   const stats = useMemo(() => {
-    let totalAccounts = 0;
     const perClass: Record<string, { selected: number; total: number }> = {};
 
     chartOfAccounts.forEach(cls => {
-      let classTotal = 0;
-      let classSelected = 0;
-      cls.groups.forEach(group => {
-        classTotal += group.accounts.length;
-        group.accounts.forEach(account => {
-          if (selectedAccounts.has(account.id)) classSelected++;
-        });
-      });
-      totalAccounts += classTotal;
-      perClass[cls.id] = { selected: classSelected, total: classTotal };
+      const ids = cls.groups.flatMap(g =>
+        g.subgroups.flatMap(sg => sg.accounts.map(a => a.id))
+      );
+      perClass[cls.id] = {
+        selected: ids.filter(id => selectedAccounts.has(id)).length,
+        total: ids.length
+      };
     });
 
-    return { totalAccounts, perClass, selectedTotal: selectedAccounts.size };
+    return {
+      total: getAllAccountIds(chartOfAccounts).length,
+      selected: selectedAccounts.size,
+      perClass
+    };
   }, [selectedAccounts]);
 
-  const clearSearch = () => {
-    setSearchQuery('');
-    setExpandedGroups(new Set());
-  };
+  // Toggle account selection
+  const toggleAccount = useCallback((id: string) => {
+    setSelectedAccounts(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  // Toggle multiple accounts
+  const toggleMultiple = useCallback((ids: string[]) => {
+    setSelectedAccounts(prev => {
+      const next = new Set(prev);
+      const allSelected = ids.every(id => next.has(id));
+
+      if (allSelected) {
+        ids.forEach(id => next.delete(id));
+      } else {
+        ids.forEach(id => next.add(id));
+      }
+      return next;
+    });
+  }, []);
+
+  // Clear selection
+  const clearSelection = useCallback(() => {
+    setSelectedAccounts(new Set());
+  }, []);
+
+  // Select all
+  const selectAll = useCallback(() => {
+    setSelectedAccounts(new Set(getAllAccountIds(chartOfAccounts)));
+  }, []);
+
+  // Navigate to class
+  const navigateToClass = useCallback((classId: string) => {
+    setActiveClass(classId);
+    document.getElementById(`class-${classId}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+  }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#f2f4f8]" style={{ fontFamily: "'Work Sans', system-ui, sans-serif" }}>
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-20">
+      <header className="sticky top-0 z-50 bg-white border-b border-[#e5e8ed] shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          {/* Title Row */}
+          <div className="py-4 flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">Chart of Accounts</h1>
-              <p className="text-sm text-gray-500">DATEV SKR 04</p>
+              <h1 className="text-xl font-semibold text-[#1f2530]">Chart of Accounts</h1>
+              <p className="text-sm text-[#425164]">DATEV SKR 04 Standard</p>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-sm text-gray-600">
-                <span className="font-semibold text-blue-600">{stats.selectedTotal}</span>
-                <span className="text-gray-400"> / {stats.totalAccounts} accounts active</span>
-              </div>
-              {stats.selectedTotal > 0 && (
+            <div className="flex items-center gap-3">
+              {stats.selected > 0 && (
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-[#cce8e6] rounded-full">
+                  <span className="text-sm font-medium text-[#006a67]">
+                    {stats.selected} selected
+                  </span>
+                  <button
+                    onClick={clearSelection}
+                    className="p-0.5 hover:bg-[#006a67]/10 rounded-full transition-colors"
+                  >
+                    <X size={14} className="text-[#006a67]" />
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={stats.selected === stats.total ? clearSelection : selectAll}
+                className="text-sm text-[#006a67] hover:text-[#005754] font-medium"
+              >
+                {stats.selected === stats.total ? 'Deselect all' : 'Select all'}
+              </button>
+            </div>
+          </div>
+
+          {/* Search */}
+          <div className="pb-4">
+            <div className="relative max-w-md">
+              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#425164]" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search by account number or name..."
+                className="w-full pl-10 pr-10 py-2.5 bg-[#f2f4f8] border border-[#e5e8ed] rounded-lg
+                  text-[#1f2530] placeholder-[#425164]/60
+                  focus:outline-none focus:ring-2 focus:ring-[#006a67] focus:border-transparent
+                  transition-all"
+              />
+              {searchTerm && (
                 <button
-                  onClick={() => setSelectedAccounts(new Set())}
-                  className="text-sm text-red-600 hover:text-red-700 font-medium"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-[#d3e4ea] rounded-full transition-colors"
                 >
-                  Clear all
+                  <X size={16} className="text-[#425164]" />
                 </button>
               )}
             </div>
+          </div>
+
+          {/* Class Navigation */}
+          <div className="pb-3">
+            <ClassNav
+              classes={chartOfAccounts}
+              activeClass={activeClass}
+              onSelect={navigateToClass}
+              selectedCounts={stats.perClass}
+            />
           </div>
         </div>
       </header>
 
-      {/* Search & Filters Bar */}
-      <div className="bg-white border-b border-gray-200 sticky top-16 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center gap-4">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-              <input
-                type="text"
-                placeholder="Search by account number or name..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow"
-              />
-              {searchQuery && (
-                <button
-                  onClick={clearSearch}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <X size={18} />
-                </button>
-              )}
-            </div>
-
-            {/* View toggle */}
-            <ViewToggle view={viewMode} setView={setViewMode} />
-
-            {/* Quick filters */}
-            <button className="flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">
-              <Filter size={18} />
-              <span className="text-sm font-medium">Filters</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Class Navigation Pills */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
-            <button
-              onClick={() => setActiveClass(null)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all whitespace-nowrap ${
-                activeClass === null
-                  ? 'bg-gray-900 text-white shadow-lg'
-                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
-              }`}
-            >
-              All Classes
-              {stats.selectedTotal > 0 && (
-                <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${
-                  activeClass === null ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
-                }`}>
-                  {stats.selectedTotal}
-                </span>
-              )}
-            </button>
-            {chartOfAccounts.map(cls => (
-              <ClassPill
-                key={cls.id}
-                accountClass={cls}
-                isActive={activeClass === cls.id}
-                onClick={() => setActiveClass(activeClass === cls.id ? null : cls.id)}
-                selectedCount={stats.perClass[cls.id]?.selected || 0}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {filteredData.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-              <Search size={24} className="text-gray-400" />
+        <div className="space-y-6">
+          {filteredData.length > 0 ? (
+            filteredData.map(cls => (
+              <ClassSection
+                key={cls.id}
+                accountClass={cls}
+                selectedAccounts={selectedAccounts}
+                onToggleAccount={toggleAccount}
+                onToggleClass={toggleMultiple}
+                searchTerm={searchTerm}
+                isActive={activeClass === cls.id}
+              />
+            ))
+          ) : (
+            <div className="text-center py-16">
+              <p className="text-[#425164]">No accounts found matching "{searchTerm}"</p>
+              <button
+                onClick={() => setSearchTerm('')}
+                className="mt-2 text-[#006a67] hover:underline"
+              >
+                Clear search
+              </button>
             </div>
-            <h3 className="text-lg font-medium text-gray-900 mb-1">No accounts found</h3>
-            <p className="text-gray-500">Try adjusting your search or filters</p>
-            <button
-              onClick={clearSearch}
-              className="mt-4 text-blue-600 hover:text-blue-700 font-medium"
-            >
-              Clear search
-            </button>
-          </div>
-        ) : viewMode === 'cards' ? (
-          // Card view - grouped by class
-          <div className="space-y-8">
-            {filteredData.map(cls => (
-              <section key={cls.id}>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className={`w-4 h-4 rounded-full ${cls.color}`} />
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    <span className="font-mono mr-2">{cls.number}</span>
-                    {cls.name}
-                  </h2>
-                  <span className="text-sm text-gray-500">
-                    ({cls.groups.reduce((sum, g) => sum + g.accounts.length, 0)} accounts)
-                  </span>
-                </div>
-                <div className="space-y-3">
-                  {cls.groups.map(group => (
-                    <GroupCard
-                      key={group.id}
-                      group={group}
-                      classColor={cls.color}
-                      isExpanded={expandedGroups.has(group.id)}
-                      onToggle={() => toggleGroup(group.id)}
-                      selectedAccounts={selectedAccounts}
-                      onToggleAccount={toggleAccount}
-                      onToggleAll={toggleMultipleAccounts}
-                      searchQuery={searchQuery}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        ) : (
-          // List view - flat table
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-            <div className="grid grid-cols-[auto_80px_1fr_120px] gap-4 px-4 py-3 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500">
-              <div className="w-5" />
-              <div>Number</div>
-              <div>Account Name</div>
-              <div className="text-right">Status</div>
-            </div>
-            <div className="divide-y divide-gray-100">
-              {filteredData.flatMap(cls =>
-                cls.groups.flatMap(group =>
-                  group.accounts.map(account => (
-                    <div
-                      key={account.id}
-                      onClick={() => toggleAccount(account.id)}
-                      className={`grid grid-cols-[auto_80px_1fr_120px] gap-4 px-4 py-3 items-center cursor-pointer hover:bg-gray-50 transition-colors ${
-                        selectedAccounts.has(account.id) ? 'bg-blue-50 hover:bg-blue-100' : ''
-                      }`}
-                    >
-                      <Checkbox
-                        checked={selectedAccounts.has(account.id)}
-                        onChange={() => toggleAccount(account.id)}
-                      />
-                      <div className="font-mono text-sm font-medium text-gray-700">
-                        {account.number}
-                      </div>
-                      <div>
-                        <div className="text-sm text-gray-900 flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full ${cls.color}`} />
-                          {account.name}
-                        </div>
-                        {account.description && (
-                          <div className="text-xs text-gray-500 ml-4">{account.description}</div>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        {selectedAccounts.has(account.id) ? (
-                          <span className="text-xs font-medium text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
-                            Active
-                          </span>
-                        ) : (
-                          <span className="text-xs text-gray-400">Inactive</span>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )
-              )}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </main>
 
-      {/* Selection Summary Footer */}
-      {selectedAccounts.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-30">
+      {/* Footer Summary */}
+      {stats.selected > 0 && (
+        <footer className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#e5e8ed] shadow-lg">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <CheckSquare className="text-blue-600" size={20} />
-                  <span className="font-semibold text-gray-900">{selectedAccounts.size} accounts selected</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-500">
+                <span className="text-[#1f2530] font-medium">
+                  {stats.selected} account{stats.selected !== 1 ? 's' : ''} selected
+                </span>
+                <div className="hidden sm:flex items-center gap-2 text-sm text-[#425164]">
                   {Object.entries(stats.perClass)
-                    .filter(([_, { selected }]) => selected > 0)
-                    .map(([classId, { selected }]) => {
-                      const cls = chartOfAccounts.find(c => c.id === classId);
-                      return (
-                        <span key={classId} className="flex items-center gap-1">
-                          <span className={`w-2 h-2 rounded-full ${cls?.color}`} />
-                          {selected}
-                        </span>
-                      );
-                    })}
+                    .filter(([, v]) => v.selected > 0)
+                    .map(([classId, v]) => (
+                      <span key={classId} className="px-2 py-0.5 bg-[#f2f4f8] rounded">
+                        Class {classId}: {v.selected}
+                      </span>
+                    ))
+                  }
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => setSelectedAccounts(new Set())}
-                  className="px-4 py-2 text-gray-700 hover:text-gray-900 font-medium"
+                  onClick={clearSelection}
+                  className="px-4 py-2 text-[#425164] hover:text-[#1f2530] font-medium transition-colors"
                 >
-                  Cancel
+                  Clear
                 </button>
-                <button className="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors">
-                  Apply Selection
+                <button className="px-6 py-2 bg-[#006a67] hover:bg-[#005754] text-white font-medium rounded-lg transition-colors">
+                  Confirm Selection
                 </button>
               </div>
             </div>
           </div>
-        </div>
+        </footer>
       )}
     </div>
   );
