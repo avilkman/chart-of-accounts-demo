@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { ChevronDown, ChevronRight, Search, Check, CheckSquare, Square, Filter, LayoutGrid, List, X } from 'lucide-react';
+import { ChevronDown, Search, Check, CheckSquare, Filter, LayoutGrid, List, X } from 'lucide-react';
 
 // Types
 interface Account {
@@ -471,13 +471,11 @@ const ClassPill = ({
   isActive,
   onClick,
   selectedCount,
-  totalCount
 }: {
   accountClass: AccountClass;
   isActive: boolean;
   onClick: () => void;
   selectedCount: number;
-  totalCount: number;
 }) => {
   return (
     <button
@@ -730,7 +728,6 @@ export default function ChartOfAccountsPage() {
                 isActive={activeClass === cls.id}
                 onClick={() => setActiveClass(activeClass === cls.id ? null : cls.id)}
                 selectedCount={stats.perClass[cls.id]?.selected || 0}
-                totalCount={stats.perClass[cls.id]?.total || 0}
               />
             ))}
           </div>
